@@ -1,0 +1,65 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Liste des interventions{% endblock %}
+
+{% block body %}
+<div class="container mt-4">
+    <h1>Liste des interventions</h1>
+    <form method="get" class="row g-3 mb-4">
+        <div class="col-md-4">
+            <select name="technician" class="form-select">
+                <option value="">-- Technicien --</option>
+                {% for tech in technicians %}
+                    <option value="{{ tech.id }}">{{ tech.nom }} {{ tech.prenom }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <select name="state" class="form-select">
+                <option value="">-- État --</option>
+                <option value="en cours">En cours</option>
+                <option value="validée">Validée</option>
+                <option value="terminée">Terminée</option>
+            </select>
+        </div>
+        <div class="col-md-4">
+            <button type="submit" class="btn btn-primary">Filtrer</button>
+            <a href="{{ path('intervention_new') }}" class="btn btn-success ms-2">Nouvelle intervention</a>
+        </div>
+    </form>
+    <table class="table table-bordered table-striped">
+        <thead>
+            <tr>
+                <th>Référence</th>
+                <th>Client</th>
+                <th>Date</th>
+                <th>État</th>
+                <th>Technicien</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for intervention in interventions %}
+            <tr>
+                <td>{{ intervention.reference }}</td>
+                <td>{{ intervention.nomClient }} {{ intervention.prenomClient }}</td>
+                <td>{{ intervention.dateIntervention ? intervention.dateIntervention|date('d/m/Y') : '' }}</td>
+                <td>{{ intervention.etat }}</td>
+                <td>{{ intervention.technicien ? intervention.technicien.nom ~ ' ' ~ intervention.technicien.prenom : '' }}</td>
+                <td>
+                    <a href="{{ path('intervention_print', {'id': intervention.id}) }}" class="btn btn-secondary btn-sm" target="_blank">Imprimer</a>
+                    {% if intervention.etat != 'validée' %}
+                        <a href="{{ path('intervention_validate', {'id': intervention.id}) }}" class="btn btn-info btn-sm">Valider</a>
+                    {% endif %}
+                    {% if intervention.etat != 'terminée' %}
+                        <a href="{{ path('intervention_finish', {'id': intervention.id}) }}" class="btn btn-success btn-sm">Terminer</a>
+                    {% endif %}
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="6">Aucune intervention trouvée.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
