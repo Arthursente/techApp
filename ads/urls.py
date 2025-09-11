@@ -20,6 +20,7 @@ urlpatterns = [
     path('technician/enter/<str:code>/', views.technician_enter, name='technician_enter'),
     path('technician/logout/', views.technician_logout, name='technician_logout'),
     path('technician/ticket/<int:ticket_id>/status/', views.technician_ticket_update_status, name='technician_ticket_update_status'),
+    path('technician/intervention/new/', views.technician_create_intervention, name='technician_create_intervention'),
     path('client/login/', views.client_login, name='client_login'),
     path('client/<int:client_id>/', views.client_view, name='client_view'),
     path('client/logout/', views.client_logout, name='client_logout'),

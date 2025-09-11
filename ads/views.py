@@ -18,6 +18,31 @@ from django.views.decorators.csrf import csrf_protect
 from django.conf import settings
 from django.contrib import messages
 import datetime
+from io import BytesIO
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+from reportlab.lib import colors
+from reportlab.lib.units import mm
+
+
+# Helper: parse a user-entered price string into Decimal.
+def parse_decimal_input(value, default=Decimal('0.00')):
+    if value is None:
+        return default
+    try:
+        s = str(value).strip()
+        # remove common grouping spaces and FCFA suffix
+        s = s.replace('\u00A0', '').replace(' ', '')
+        s = s.replace('FCFA', '').replace('fcfa', '')
+        # allow comma as decimal separator
+        if ',' in s and '.' not in s:
+            s = s.replace(',', '.')
+        return Decimal(s)
+    except Exception:
+        try:
+            return Decimal(float(value))
+        except Exception:
+            return default
 
 
 def home(request):
@@ -484,6 +509,8 @@ def delete_ticket(request, ticket_id):
 def create_intervention(request):
     technicians = Technician.objects.all()
     clients = Client.objects.all()
+    technicians = Technician.objects.all()
+    technicians = Technician.objects.all()
     if request.method == 'POST':
         # collect basic fields
         tech_id = request.POST.get('technician') or None
@@ -505,27 +532,245 @@ def create_intervention(request):
             description=description,
         )
 
-        # designations arrays
+        # designations arrays (use Decimal parsing to preserve entered amounts)
         names = request.POST.getlist('designation_name')
         unit_prices = request.POST.getlist('designation_unit_price')
         quantities = request.POST.getlist('designation_quantity')
+        total_amount = Decimal('0.00')
         for i, name in enumerate(names):
             if not name:
                 continue
-            try:
-                price = float(unit_prices[i]) if i < len(unit_prices) and unit_prices[i] else 0
-            except Exception:
-                price = 0
+            raw_price = unit_prices[i] if i < len(unit_prices) else None
+            price = parse_decimal_input(raw_price, default=Decimal('0.00'))
             try:
                 qty = int(quantities[i]) if i < len(quantities) and quantities[i] else 1
             except Exception:
                 qty = 1
             Designation.objects.create(intervention=inter, name=name, unit_price=price, quantity=qty)
+            total_amount += price * Decimal(qty)
 
         messages.success(request, 'Intervention créée avec succès')
         return redirect('ads:admin_dashboard')
 
     return render(request, 'ads/intervention_form.html', {'technicians': technicians, 'clients': clients})
+
+
+def technician_create_intervention(request):
+    """Allow a logged-in technician (via session) to create an intervention and
+    immediately receive a PDF invoice generated server-side.
+    """
+    # identify technician from session
+    sess_code = request.session.get('technician_code')
+    tech = Technician.objects.filter(code=sess_code).first() if sess_code else None
+    if not tech:
+        messages.error(request, 'Authentification technicien requise')
+        return redirect('ads:technician_login')
+
+    clients = Client.objects.all()
+    # provide technicians list for the template (avoids undefined name in render)
+    technicians = Technician.objects.all()
+    if request.method == 'POST':
+        # reuse the same fields as admin create_intervention
+        date = request.POST.get('date') or timezone.now().date()
+        start_date = request.POST.get('start_date') or None
+        end_date = request.POST.get('end_date') or None
+        description = request.POST.get('description', '')
+        client_id = request.POST.get('client') or None
+        client = Client.objects.filter(id=client_id).first() if client_id else None
+
+        inter = Intervention.objects.create(
+            created_by=None,
+            technician=tech,
+            client=client,
+            date=date,
+            start_date=start_date,
+            end_date=end_date,
+            description=description,
+        )
+
+        # create designations
+        names = request.POST.getlist('designation_name')
+        unit_prices = request.POST.getlist('designation_unit_price')
+        quantities = request.POST.getlist('designation_quantity')
+        # Debug: log incoming raw lists to help diagnose client->server submission
+        try:
+            print(f"[DEBUG] received names={names}")
+            print(f"[DEBUG] received unit_prices={unit_prices}")
+            print(f"[DEBUG] received quantities={quantities}")
+        except Exception:
+            pass
+        from decimal import Decimal, InvalidOperation
+
+        total_amount = Decimal('0.00')
+        for i, name in enumerate(names):
+            if not name:
+                continue
+            # parse price as Decimal to preserve exact entered value
+            try:
+                raw_price = unit_prices[i] if i < len(unit_prices) else '0'
+                price = Decimal(str(raw_price)).quantize(Decimal('0.01'))
+            except (InvalidOperation, IndexError, TypeError):
+                try:
+                    price = Decimal(float(unit_prices[i]))
+                except Exception:
+                    price = Decimal('0.00')
+            try:
+                qty = int(quantities[i]) if i < len(quantities) and quantities[i] else 1
+            except Exception:
+                qty = 1
+            # create designation with Decimal unit_price
+            Designation.objects.create(intervention=inter, name=name, unit_price=price, quantity=qty)
+            total_amount += price * Decimal(qty)
+
+        # If the form was submitted without requesting an invoice, just save and redirect.
+        if not request.POST.get('generate_invoice'):
+            messages.success(request, 'Intervention créée')
+            return redirect('ads:technician_view', tech_code=tech.code)
+
+        # extract VAT rate (in percent) from form; default 0
+        try:
+            vat_rate = Decimal(str(request.POST.get('vat_rate') or '0'))
+        except Exception:
+            vat_rate = Decimal('0')
+
+        # helper to format amounts for PDF: integer without decimals when .00, else 2 decimals
+        def fmt_amount(value):
+            if not isinstance(value, Decimal):
+                try:
+                    value = Decimal(str(value))
+                except Exception:
+                    value = Decimal('0')
+            # remove fractional part when zero
+            if value == value.quantize(Decimal('1')):
+                return f"{int(value):,d} FCFA"
+            return f"{value:,.2f} FCFA"
+
+        # generate PDF invoice
+        buffer = BytesIO()
+        p = canvas.Canvas(buffer, pagesize=A4)
+        width, height = A4
+
+        # Pretty invoice layout
+        margin = 36
+        right_margin = width - margin
+
+        def draw_header():
+            # header background
+            p.setFillColor(colors.HexColor('#0b5ed7'))
+            p.rect(0, height - 80, width, 80, fill=1, stroke=0)
+            # company name
+            p.setFillColor(colors.white)
+            p.setFont('Helvetica-Bold', 20)
+            p.drawString(margin, height - 52, 'ADS LTD')
+            p.setFont('Helvetica', 9)
+            p.drawString(margin, height - 68, 'ADS LTD votre integrateur de solution informatique')
+            # logo if exists
+            try:
+                logo_path = os.path.join(settings.BASE_DIR, 'static', 'ads', 'logo.png')
+                if os.path.exists(logo_path):
+                    p.drawImage(logo_path, right_margin - 110, height - 70, width=90, height=50, preserveAspectRatio=True, mask='auto')
+            except Exception:
+                pass
+
+        def draw_client_box(ypos):
+            p.setFillColor(colors.white)
+            p.setStrokeColor(colors.black)
+            p.rect(margin, ypos - 70, 300, 64, stroke=1, fill=0)
+            p.setFont('Helvetica-Bold', 10)
+            p.drawString(margin + 6, ypos - 22, 'Facturé à :')
+            p.setFont('Helvetica', 10)
+            client_text = client.contact_name or client.company_name if client else 'Client non renseigné'
+            p.drawString(margin + 6, ypos - 36, client_text)
+            if client:
+                if client.address:
+                    p.drawString(margin + 6, ypos - 50, (client.address[:50]))
+
+        def draw_invoice_meta(ypos):
+            p.setFont('Helvetica-Bold', 10)
+            p.setFillColor(colors.black)
+            p.drawRightString(right_margin, ypos - 10, f'Facture N°: INV-{inter.id:06d}')
+            p.setFont('Helvetica', 9)
+            p.drawRightString(right_margin, ypos - 26, f'Date: {date}')
+            p.drawRightString(right_margin, ypos - 42, f'Technicien: {tech.first_name or ""} {tech.last_name or ""}')
+
+        # Start first page
+        draw_header()
+        y = height - 110
+        draw_client_box(y)
+        draw_invoice_meta(y)
+
+        # Table header
+        y = y - 90
+        col_x = [margin, margin + 320, margin + 380, margin + 430, right_margin - 10]
+        p.setFillColor(colors.HexColor('#f2f2f2'))
+        p.rect(col_x[0], y + 6, col_x[-1] - col_x[0], 20, fill=1, stroke=0)
+        p.setFillColor(colors.black)
+        p.setFont('Helvetica-Bold', 10)
+        p.drawString(col_x[0] + 6, y + 10, 'Désignation')
+        p.drawRightString(col_x[1] + 60, y + 10, 'Prix unit.')
+        p.drawRightString(col_x[2] + 40, y + 10, 'Qté')
+        p.drawRightString(col_x[3] + 70, y + 10, 'Total')
+        y -= 6
+
+        # Draw rows with borders
+        p.setFont('Helvetica', 9)
+        line_h = 18
+        for d in inter.designations.all():
+            if y < 80:
+                p.showPage()
+                draw_header()
+                y = height - 110
+                draw_client_box(y)
+                draw_invoice_meta(y)
+                y = y - 90
+            # row bg
+            p.setFillColor(colors.white)
+            p.rect(col_x[0], y - line_h + 4, col_x[-1] - col_x[0], line_h, fill=1, stroke=0)
+            # text
+            p.setFillColor(colors.black)
+            p.drawString(col_x[0] + 6, y - 2, d.name[:60])
+            p.drawRightString(col_x[1] + 60, y - 2, fmt_amount(d.unit_price or Decimal('0')))
+            p.drawRightString(col_x[2] + 40, y - 2, str(d.quantity or 1))
+            line_total = (d.unit_price or Decimal('0')) * Decimal(d.quantity or 1)
+            p.drawRightString(col_x[3] + 70, y - 2, fmt_amount(line_total))
+            # row separator
+            p.setStrokeColor(colors.HexColor('#e0e0e0'))
+            p.setLineWidth(0.3)
+            p.line(col_x[0], y - line_h + 4, col_x[-1], y - line_h + 4)
+            y -= line_h
+
+        # Totals box
+        if y < 140:
+            p.showPage()
+            draw_header()
+            y = height - 110
+        p.setFont('Helvetica-Bold', 11)
+        p.drawRightString(right_margin - 10, y - 6, f'Sous-total: {fmt_amount(total_amount)}')
+        vat_amount = (total_amount * (vat_rate / Decimal('100'))).quantize(Decimal('0.01'))
+        p.setFont('Helvetica', 10)
+        p.drawRightString(right_margin - 10, y - 24, f'TVA ({vat_rate}%): {fmt_amount(vat_amount)}')
+        p.setFont('Helvetica-Bold', 12)
+        p.drawRightString(right_margin - 10, y - 44, f'TOTAL TTC: {fmt_amount((total_amount + vat_amount))}')
+
+        # Footer
+        p.setFont('Helvetica', 8)
+        p.setFillColor(colors.grey)
+        p.drawCentredString(width / 2, 30, 'Merci pour votre confiance — ADS LTD votre integrateur de solution informatique • Règlement à 30 jours')
+        p.showPage()
+        p.save()
+        buffer.seek(0)
+
+        response = HttpResponse(buffer.getvalue(), content_type='application/pdf')
+        response['Content-Disposition'] = f'attachment; filename=invoice_intervention_{inter.id}.pdf'
+
+        messages.success(request, 'Intervention créée et facture générée')
+        return response
+
+    return render(request, 'ads/technician_intervention_form.html', {
+        'clients': clients,
+        'technicians': technicians,
+        'technician': tech,
+    })
 
 
 @login_required
