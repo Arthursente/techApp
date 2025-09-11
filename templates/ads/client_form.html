@@ -1,0 +1,69 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+  <div class="client-card card shadow-sm">
+    <div class="card-body">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h4 class="mb-0">Créer un client</h4>
+          <small class="text-muted">Ajoutez un client particulier ou une entreprise.</small>
+        </div>
+        <div id="previewClient" class="small text-muted">Aucun client</div>
+      </div>
+
+        <form method="post">
+        {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Type</label>
+            <select name="client_type" class="form-select">
+            <option value="particulier">Particulier</option>
+            <option value="entreprise">Entreprise</option>
+          </select>
+        </div>
+          <div class="mb-3">
+            <label class="form-label">Nom société / contact</label>
+            <input name="company_name" class="form-control">
+        </div>
+        <div class="mb-3 row">
+          <div class="col-md-6">
+            <label class="form-label">Contact</label>
+            <input name="contact_name" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Email</label>
+            <input name="email" class="form-control form-control-sm" type="email">
+          </div>
+        </div>
+        <div class="mb-3 row">
+          <div class="col-md-6">
+            <label class="form-label">Téléphone</label>
+            <input name="phone" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Ville</label>
+            <input name="city" class="form-control form-control-sm">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Adresse</label>
+          <textarea name="address" class="form-control form-control-sm"></textarea>
+        </div>
+        <div class="d-flex justify-content-end">
+            <button class="btn btn-secondary" type="button" onclick="history.back()">Annuler</button>
+            <button class="btn btn-primary me-2" type="submit">Enregistrer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const type = document.getElementById('clientType');
+      const preview = document.getElementById('previewClient');
+      function update(){
+        preview.innerText = type.value === 'entreprise' ? 'Entreprise' : 'Particulier';
+      }
+      type.addEventListener('change', update);
+      update();
+    })();
+  </script>
+{% endblock %}

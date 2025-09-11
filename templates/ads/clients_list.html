@@ -1,0 +1,31 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-10">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h4 class="mb-3">Clients</h4>
+        <table class="table table-hover">
+          <thead>
+            <tr><th>#</th><th>Type</th><th>Nom / Société</th><th>Contact</th><th>Email</th><th>Créé</th></tr>
+          </thead>
+          <tbody>
+            {% for c in clients %}
+              <tr>
+                <td>{{ c.id }}</td>
+                <td>{{ c.get_client_type_display }}</td>
+                <td>{{ c.company_name }}</td>
+                <td>{{ c.contact_name }}</td>
+                <td>{{ c.email }}</td>
+                <td class="text-muted small">{{ c.created_at }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="6">Aucun client</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h4 class="mb-2">Modifier le ticket #{{ ticket.id }}</h4>
+        <div class="mb-3">
+          {% if ticket.status == 'open' %}
+            <span class="badge badge-open">Ouvert</span>
+          {% elif ticket.status == 'in_progress' %}
+            <span class="badge badge-inprogress">En cours</span>
+          {% else %}
+            <span class="badge badge-done">Terminé</span>
+          {% endif %}
+        </div>
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Titre</label>
+            <input name="title" class="form-control" value="{{ ticket.title }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-control">{{ ticket.description }}</textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Assigné à (sélection multiple possible)</label>
+            <select name="assigned_technicians" class="form-select" multiple size="4">
+              {% for t in technicians %}
+                <option value="{{ t.id }}" {% if t in ticket.assigned_technicians.all %}selected{% endif %}>{{ t.first_name }} {{ t.last_name }}{% if t.domain %} — {{ t.domain }}{% endif %}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text">Maintenez Ctrl (ou Cmd) pour sélectionner plusieurs techniciens.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Statut</label>
+            <select name="status" class="form-select">
+              <option value="open" {% if ticket.status == 'open' %}selected{% endif %}>Ouvert</option>
+              <option value="in_progress" {% if ticket.status == 'in_progress' %}selected{% endif %}>En cours</option>
+              <option value="done" {% if ticket.status == 'done' %}selected{% endif %}>Terminé</option>
+              <option value="closed" {% if ticket.status == 'closed' %}selected{% endif %}>Fermé</option>
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label">Priorité</label>
+            <select name="priority" class="form-select">
+              <option value="3" {% if ticket.priority == 3 %}selected{% endif %}>Haute</option>
+              <option value="2" {% if ticket.priority == 2 %}selected{% endif %}>Moyenne</option>
+              <option value="1" {% if ticket.priority == 1 %}selected{% endif %}>Basse</option>
+            </select>
+          </div>
+          <div class="d-flex justify-content-end">
+            <a class="btn btn-secondary me-2" href="{% url 'ads:admin_dashboard' %}">Annuler</a>
+            <button class="btn btn-primary" type="submit">Enregistrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

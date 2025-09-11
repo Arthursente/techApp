@@ -1,0 +1,38 @@
+{% extends 'ads/base.html' %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-6">
+      <div class="card shadow-sm">
+        <div class="card-body">
+          <h3 class="card-title mb-3">Connexion Technicien</h3>
+          <p>Entrez uniquement votre code technicien fourni par l'administrateur.</p>
+
+          {% if messages %}
+          <div>
+            {% for message in messages %}
+              <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if debug_info %}
+          <div class="alert alert-warning"><strong>Debug:</strong> {{ debug_info }}</div>
+          {% endif %}
+
+          <form method="post" action="{% url 'ads:technician_login' %}">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label for="code" class="form-label">Code technicien</label>
+              <input id="code" name="code" class="form-control" placeholder="6 chiffres" required autofocus>
+            </div>
+            <div class="d-flex justify-content-end">
+              <button class="btn btn-primary">Se connecter</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

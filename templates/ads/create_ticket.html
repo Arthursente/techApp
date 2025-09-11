@@ -1,0 +1,51 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h4 class="mb-3">Créer un ticket</h4>
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Titre</label>
+            <input name="title" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea name="description" class="form-control"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Assigné à (plusieurs possibles)</label>
+            <select name="assigned_technicians" class="form-select" multiple size="4">
+              {% for t in technicians %}
+                <option value="{{ t.id }}">{{ t.first_name }} {{ t.last_name }}{% if t.domain %} — {{ t.domain }}{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Priorité</label>
+            <select name="priority" class="form-select">
+              <option value="3">Haute</option>
+              <option value="2" selected>Moyenne</option>
+              <option value="1">Basse</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Statut</label>
+            <select name="status" class="form-select">
+              <option value="open">Ouvert</option>
+              <option value="in_progress">En cours</option>
+              <option value="done">Terminé</option>
+            </select>
+          </div>
+          <div class="d-flex justify-content-end">
+            <a class="btn btn-secondary me-2" href="{% url 'ads:admin_dashboard' %}">Annuler</a>
+            <button class="btn btn-primary" type="submit">Créer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

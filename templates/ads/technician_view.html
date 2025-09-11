@@ -1,0 +1,91 @@
+{% extends 'ads/base.html' %}
+
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="mb-0">Espace Technicien</h2>
+    {% if technician %}
+      <div class="text-end">
+        <div><strong>{{ technician.first_name }} {{ technician.last_name }}</strong></div>
+        <div class="text-muted small">Code: <span class="badge bg-secondary">{{ technician.code }}</span></div>
+        <div class="mt-2"><a href="{% url 'ads:technician_logout' %}" class="btn btn-sm btn-outline-secondary">Déconnexion</a></div>
+      </div>
+    {% else %}
+      <div class="text-end">
+        <form method="post" action="{% url 'ads:technician_login' %}" class="d-flex align-items-center">
+          {% csrf_token %}
+          <input name="name" class="form-control form-control-sm me-2" placeholder="Nom" style="width:160px">
+          <input name="code" class="form-control form-control-sm me-2" placeholder="Code" style="width:120px">
+          <button class="btn btn-sm btn-primary" type="submit">Se connecter</button>
+        </form>
+        <div class="text-muted small mt-2">Entrez votre nom et code fournis par l'administrateur.</div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-2">
+          <h5 class="card-title">Tickets</h5>
+          <div>
+            <input id="ticketSearch" class="form-control form-control-sm" placeholder="Rechercher un ticket..." style="width:220px; display:inline-block">
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-hover table-sm" id="ticketsTable">
+            <thead>
+              <tr><th>#</th><th>Titre</th><th>Assigné</th><th>Statut</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for ticket in tickets %}
+                {% if not technician or technician in ticket.assigned_technicians.all %}
+                <tr>
+                  <td>{{ ticket.id }}</td>
+                  <td>{{ ticket.title }}</td>
+                  <td>
+                    {% for t in ticket.assigned_technicians.all %}
+                      <div class="small">{{ t.first_name }} {{ t.last_name }}</div>
+                    {% empty %}
+                      <div class="small text-muted">Aucun</div>
+                    {% endfor %}
+                  </td>
+                  <td>
+                    {% if ticket.status == 'open' %}
+                      <span class="badge badge-open">Ouvert</span>
+                    {% elif ticket.status == 'in_progress' %}
+                      <span class="badge badge-inprogress">En cours</span>
+                    {% elif ticket.status == 'done' %}
+                      <span class="badge badge-done">Terminé</span>
+                    {% elif ticket.status == 'closed' %}
+                      <span class="badge badge-closed">Fermé</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if technician in ticket.assigned_technicians.all %}
+                    <form method="post" action="{% url 'ads:technician_ticket_update_status' ticket.id %}" class="d-flex gap-2">
+                      {% csrf_token %}
+                      <select name="status" class="form-select form-select-sm">
+                        <option value="open" {% if ticket.status == 'open' %}selected{% endif %}>Ouvert</option>
+                        <option value="in_progress" {% if ticket.status == 'in_progress' %}selected{% endif %}>En cours</option>
+                        <option value="done" {% if ticket.status == 'done' %}selected{% endif %}>Terminé</option>
+                        <option value="closed" {% if ticket.status == 'closed' %}selected{% endif %}>Fermé</option>
+                      </select>
+                      <button class="btn btn-sm btn-primary" type="submit">OK</button>
+                    </form>
+                    {% else %}
+                      <div class="text-end">
+                        <button class="btn btn-sm btn-outline-success btn-copy-code" data-code="{{ ticket.id }}">Copier #</button>
+                      </div>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endif %}
+              {% empty %}
+                <tr><td colspan="5">Aucun ticket</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  {% endblock %}

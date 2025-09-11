@@ -1,0 +1,37 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+<div class="container mt-4">
+  <div class="row justify-content-center">
+    <div class="col-md-6">
+      <div class="card">
+        <div class="card-body">
+          <h5 class="card-title">Espace client — Connexion</h5>
+          {% if messages %}
+            {% for m in messages %}
+              <div class="alert alert-{{ m.tags }}">{{ m }}</div>
+            {% endfor %}
+          {% endif %}
+          {% if debug_info %}
+            <div class="alert alert-warning">{{ debug_info }}</div>
+          {% endif %}
+          <form method="post">
+            {% csrf_token %}
+            <div class="mb-3">
+              <label class="form-label">Email</label>
+              <input name="email" type="email" class="form-control" placeholder="email@exemple.com">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Nom du contact (optionnel)</label>
+              <input name="contact_name" type="text" class="form-control" placeholder="Prénom Nom">
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <a href="{% url 'ads:home' %}" class="btn btn-link">Retour</a>
+              <button class="btn btn-primary" type="submit">Se connecter</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

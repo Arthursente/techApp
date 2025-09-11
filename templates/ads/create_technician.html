@@ -1,0 +1,39 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h4>Créer un technicien</h4>
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Prénom</label>
+            <input name="first_name" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Nom</label>
+            <input name="last_name" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input name="email" type="email" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Domaine</label>
+            <input name="domain" class="form-control" placeholder="ex: Réseaux, Helpdesk, Systèmes">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Années d'expérience</label>
+            <input name="years_experience" type="number" min="0" value="0" class="form-control">
+          </div>
+          <div class="d-flex justify-content-end">
+            <a class="btn btn-secondary me-2" href="{% url 'ads:admin_dashboard' %}">Annuler</a>
+            <button class="btn btn-primary" type="submit">Créer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

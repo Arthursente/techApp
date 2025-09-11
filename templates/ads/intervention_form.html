@@ -1,0 +1,189 @@
+{% extends 'ads/base.html' %}
+{% block content %}
+
+<div class="intervention-card card shadow-sm">
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-3 header-row">
+      <div>
+        <h3 class="mb-0">Nouvelle intervention</h3>
+        <small class="text-muted">Créez une intervention et ajoutez les désignations. Les prix s'affichent en FCFA.</small>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <a class="btn btn-outline-secondary btn-sm" href="{% url 'ads:admin_dashboard' %}">Retour</a>
+        <button form="interventionForm" class="btn btn-primary btn-sm">Enregistrer</button>
+      </div>
+    </div>
+
+    <form method="post" id="interventionForm" class="mb-3">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-4">
+          <label class="form-label">Date</label>
+          <input type="date" name="date" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Technicien</label>
+          <select name="technician" class="form-select form-select-sm">
+            <option value="">-- Aucun --</option>
+            {% for t in technicians %}
+              <option value="{{ t.id }}">{{ t.first_name }} {{ t.last_name }} ({{ t.code }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Client</label>
+          <select name="client" id="clientSelect" class="form-select form-select-sm">
+            <option value="">-- Aucun --</option>
+            {% for c in clients %}
+              <option value="{{ c.id }}">{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Date de début</label>
+          <input type="datetime-local" name="start_date" class="form-control form-control-sm">
+        </div>
+
+        <div class="col-12">
+          <label class="form-label">Description</label>
+          <textarea name="description" class="form-control form-control-sm" rows="3"></textarea>
+        </div>
+      </div>
+    </form>
+
+  <hr>
+
+  <h5 class="mb-3">Désignations</h5>
+  <div class="table-responsive mb-2">
+      <table class="table table-sm align-middle" id="designationsTable">
+        <thead class="table-light"><tr><th>Nom</th><th style="width:140px">PU (FCFA)</th><th style="width:100px">Qté</th><th style="width:140px" class="text-end">Total</th><th style="width:60px"></th></tr></thead>
+        <tbody>
+          <!-- Static fallback row so inputs are visible even if JS is disabled -->
+          <tr>
+            <td><input name="designation_name" class="form-control form-control-sm" value=""></td>
+            <td><input name="designation_unit_price" class="form-control form-control-sm unit text-end" type="number" step="0.01" value="0"></td>
+            <td><input name="designation_quantity" class="form-control form-control-sm qty text-center" type="number" min="0" value="1"></td>
+            <td class="text-end line-total">0 FCFA</td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger btn-remove"><i class="bi bi-trash"></i></button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-2">
+      <div>
+        <button type="button" class="btn btn-sm btn-outline-primary" id="addDesignation"><i class="bi bi-plus-circle"></i> Ajouter une ligne</button>
+      </div>
+      <div class="text-end">
+        <div class="h5 mb-0">Total devis: <span id="devisTotal">0 FCFA</span></div>
+        <div class="text-muted small">TVA si applicable à ajouter</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Local tweaks for the intervention page */
+  .intervention-card { border-radius: 12px; overflow: hidden; }
+  #designationsTable input.form-control { height: calc(1.5rem + .5rem); font-size: .9rem; }
+  .line-total { font-weight: 600; }
+  #devisTotal { color: #0d6efd; }
+</style>
+
+<script>
+    (function(){
+      const tableBody = document.querySelector('#designationsTable tbody');
+      const addBtn = document.getElementById('addDesignation');
+      const clientSelect = document.getElementById('clientSelect');
+
+      function formatFCFA(n){
+        const rounded = Math.round(n || 0);
+        return rounded.toLocaleString('fr-FR') + ' FCFA';
+      }
+
+      function createCell(html){ const td = document.createElement('td'); td.innerHTML = html; return td; }
+
+      function addRow(name='', pu='', qty='1'){
+        const tr = document.createElement('tr');
+
+        // name
+        const nameInput = document.createElement('input');
+        nameInput.name = 'designation_name';
+        nameInput.className = 'form-control form-control-sm';
+        nameInput.value = name;
+        tr.appendChild(createCell('')).firstChild && tr.cells[0].appendChild(nameInput);
+
+        // unit price
+        const puInput = document.createElement('input');
+        puInput.name = 'designation_unit_price';
+        puInput.type = 'number';
+        puInput.step = '0.01';
+        puInput.className = 'form-control form-control-sm unit text-end';
+        puInput.value = pu;
+        tr.appendChild(createCell('')).firstChild && tr.cells[1].appendChild(puInput);
+
+        // qty
+        const qtyInput = document.createElement('input');
+        qtyInput.name = 'designation_quantity';
+        qtyInput.type = 'number';
+        qtyInput.min = '0';
+        qtyInput.className = 'form-control form-control-sm qty text-center';
+        qtyInput.value = qty;
+        tr.appendChild(createCell('')).firstChild && tr.cells[2].appendChild(qtyInput);
+
+        // line total
+        const totalCell = document.createElement('td');
+        totalCell.className = 'text-end line-total';
+        totalCell.innerText = formatFCFA(0);
+        tr.appendChild(totalCell);
+
+        // remove button
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'btn btn-sm btn-outline-danger btn-remove'; btn.innerHTML = '<i class="bi bi-trash"></i>';
+        const removeCell = document.createElement('td'); removeCell.appendChild(btn); tr.appendChild(removeCell);
+
+        tableBody.appendChild(tr);
+
+        function recalcRow(){
+          const unit = parseFloat(puInput.value || 0);
+          const q = parseFloat(qtyInput.value || 0);
+          const line = (unit * q) || 0;
+          totalCell.innerText = formatFCFA(line);
+          recalcTotal();
+        }
+
+        puInput.addEventListener('input', recalcRow);
+        qtyInput.addEventListener('input', recalcRow);
+        btn.addEventListener('click', ()=>{ tr.remove(); recalcTotal(); });
+
+        recalcRow();
+      }
+
+      function recalcTotal(){
+        let total = 0;
+        tableBody.querySelectorAll('tr').forEach(tr=>{
+          const unit = parseFloat((tr.querySelector('.unit') || {value:0}).value || 0);
+          const qty = parseFloat((tr.querySelector('.qty') || {value:0}).value || 0);
+          total += (unit * qty) || 0;
+        });
+        document.getElementById('devisTotal').innerText = formatFCFA(total);
+        // show brief preview
+        const preview = document.getElementById('previewClient');
+        if(preview){
+          const sel = clientSelect && clientSelect.selectedOptions && clientSelect.selectedOptions[0];
+          preview.innerText = sel ? sel.textContent : 'Aucun client choisi';
+        }
+      }
+
+      addBtn.addEventListener('click', ()=>addRow());
+      // start with one row
+      addRow();
+
+      // update preview when client changes
+      if(clientSelect){
+        clientSelect.addEventListener('change', recalcTotal);
+      }
+    })();
+</script>
+
+{% endblock %}

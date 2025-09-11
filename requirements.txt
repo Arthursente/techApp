@@ -1,0 +1,6 @@
+Django>=4.2
+fastapi>=0.95
+uvicorn[standard]>=0.22
+jinja2
+python-multipart
+httpx
